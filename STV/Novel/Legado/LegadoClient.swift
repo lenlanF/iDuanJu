@@ -560,11 +560,13 @@ enum LegadoClient {
     }
 
     /// Runs `loginJS + call` (a button action or `login()`), like Legado's login page.
-    static func runLogin(_ s: LegadoSource, _ call: String) throws -> String {
+    static func runLogin(_ s: LegadoSource, _ call: String, form: [String: String]? = nil) throws -> String {
         let ctx = LegadoContext(source: s)
         ctx.interactive = true
         let code = (loginJS(s) ?? "") + "\n" + call
-        return LegadoAnalyzer.textOf(try ctx.evalJS(code, result: nil, baseURL: s.bookSourceUrl))
+        // Legado loginUi button actions read the form map from global result.
+        let payload = form ?? LegadoSourceState.loginInfo(s.bookSourceUrl)
+        return LegadoAnalyzer.textOf(try ctx.evalJS(code, result: payload, baseURL: s.bookSourceUrl))
     }
 
     /// Login page URL for sources whose loginUrl is an address.

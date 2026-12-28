@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import CommonCrypto
 import Compression
 import CryptoKit
@@ -54,6 +55,14 @@ enum LegadoVars {
         cache = all
         UserDefaults.standard.set(all, forKey: key)
     }
+}
+
+/// Last toast emitted by a Legado source script (drained by the login sheet).
+enum LegadoToasts {
+    private static let lock = NSLock()
+    private static var last: String?
+    static func push(_ s: String) { lock.lock(); last = s; lock.unlock() }
+    static func drain() -> String? { lock.lock(); defer { lock.unlock() }; let v = last; last = nil; return v }
 }
 
 final class LegadoContext {
@@ -388,6 +397,12 @@ final class LegadoContext {
             inHeaders = true; defer { inHeaders = false }
             return (try? LegadoURL.headers(ctx: self)) ?? [:]
         case "androidId": return String(LegadoJS.md5(source.bookSourceUrl).prefix(16))
+        case "deviceID":
+            let vendor = UIDevice.current.identifierForVendor?.uuidString ?? source.bookSourceUrl
+            return String(LegadoJS.md5(vendor).prefix(16))
+        case "toast", "longToast":
+            LegadoToasts.push(s("s"))
+            return nil
         case "cookie":
             guard let u = URL(string: LegadoURL.absolute(s("url"), base: source.bookSourceUrl)) else { return "" }
             let raw = LegadoCookies.cookieHeader(for: u) ?? ""

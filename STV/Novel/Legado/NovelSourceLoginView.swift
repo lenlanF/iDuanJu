@@ -150,8 +150,10 @@ struct NovelSourceLoginView: View {
         busy = true; message = nil
         Task {
             do {
-                let r = try await LegadoClient.run { try LegadoClient.runLogin(s, action) }
-                message = r.isEmpty ? "已执行" : r
+                let r = try await LegadoClient.run { try LegadoClient.runLogin(s, action, form: values) }
+                let toast = LegadoToasts.drain()
+                let text = [toast, r.isEmpty ? nil : r].compactMap { $0 }.joined(separator: "\n")
+                message = text.isEmpty ? "已执行" : text
             } catch {
                 message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             }

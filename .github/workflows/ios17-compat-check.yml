@@ -1,0 +1,29 @@
+name: iOS 17.0 compatibility guard
+
+# Enforces the standing constraint: iOS deployment target must stay <= 17.0.
+on:
+  push:
+    branches: [my-mod]
+  pull_request:
+    branches: [my-mod]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deployment-target:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify iOS deployment target <= 17.0
+        run: |
+          python3 - <<'PY'
+          import re
+          s = open('project.yml', encoding='utf-8').read()
+          m = re.search(r'deploymentTarget:\s*\n\s*iOS:\s*["\']?(\d+)\.(\d+)', s)
+          assert m, 'Cannot find iOS deploymentTarget in project.yml'
+          major, minor = int(m.group(1)), int(m.group(2))
+          assert (major, minor) <= (17, 0), f'iOS deploymentTarget {major}.{minor} exceeds 17.0'
+          print(f'OK: iOS deploymentTarget {major}.{minor} <= 17.0')
+          PY

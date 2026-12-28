@@ -1,0 +1,56 @@
+name: Build my-mod iOS IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-my-mod-ios
+  cancel-in-progress: false
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: my-mod
+
+      - name: Show Xcode and SDK
+        run: xcodebuild -version && xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Verify iOS deployment target <= 17.0
+        run: |
+          python3 - <<'PY'
+          import re
+          s = open('project.yml', encoding='utf-8').read()
+          m = re.search(r'deploymentTarget:\s*\n\s*iOS:\s*["\']?(\d+)\.(\d+)', s)
+          assert m, 'Cannot find iOS deploymentTarget'
+          assert (int(m.group(1)), int(m.group(2))) <= (17, 0), 'deploymentTarget exceeds iOS 17.0'
+          print('deploymentTarget OK:', m.group(1) + '.' + m.group(2))
+          PY
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Package unsigned IPA
+        env:
+          STV_BUILD_SIMULATOR: '0'
+          STV_RUN_TESTS: '0'
+        run: scripts/package.sh "$RUNNER_TEMP/dist"
+
+      - name: Verify IPA
+        run: |
+          IPA=$(ls "$RUNNER_TEMP/dist"/*-unsigned.ipa)
+          unzip -t "$IPA" >/dev/null
+          unzip -p "$IPA" 'Payload/STV.app/Info.plist' | plutil -convert xml1 -o - - | grep -A1 MinimumOSVersion
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: STV-my-mod-unsigned-ipa
+          path: ${{ runner.temp }}/dist/*-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
